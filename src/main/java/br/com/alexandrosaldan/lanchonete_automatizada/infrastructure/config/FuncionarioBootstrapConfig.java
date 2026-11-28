@@ -25,7 +25,7 @@ public class FuncionarioBootstrapConfig {
             FuncionarioService funcionarioService,
             Environment environment) {
 
-        return args -> {
+        return _ -> {
 
             if (funcionarioRepository.existsByPerfil(PerfilFuncionario.GERENTE)) {
                 log.info("Gerente já cadastrado. Bootstrap ignorado.");

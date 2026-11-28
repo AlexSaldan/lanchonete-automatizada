@@ -2,7 +2,9 @@ package br.com.alexandrosaldan.lanchonete_automatizada.domain.exception;
 
 public class LoginJaCadastradoException extends RuntimeException {
 
-    public LoginJaCadastradoException(String mensagem) {
+    private static final long serialVersionUID = 1L;
+
+	public LoginJaCadastradoException(String mensagem) {
         super(mensagem);
     }
 }
