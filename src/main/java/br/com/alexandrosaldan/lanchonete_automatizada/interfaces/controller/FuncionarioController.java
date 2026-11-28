@@ -4,6 +4,7 @@ import br.com.alexandrosaldan.lanchonete_automatizada.application.service.Funcio
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.FuncionarioRequest;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.FuncionarioResponse;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,11 @@ public class FuncionarioController {
         this.funcionarioService = funcionarioService;
     }
 
+    @ApiResponse(
+            responseCode = "201",
+            description = "Funcionário cadastrado com sucesso.",
+            useReturnTypeSchema = true
+    )
     @PostMapping
     public ResponseEntity<FuncionarioResponse> cadastrar(
             @Valid @RequestBody FuncionarioRequest request) {

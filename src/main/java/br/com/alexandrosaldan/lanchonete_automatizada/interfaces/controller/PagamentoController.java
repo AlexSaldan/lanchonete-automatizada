@@ -4,6 +4,7 @@ import br.com.alexandrosaldan.lanchonete_automatizada.application.service.Pagame
 import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Subcomanda;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.PagamentoResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 	    name = "Pagamentos",
 	    description = "Consulta, início e confirmação simulada de pagamentos das subcomandas"
 	)
+@SecurityRequirement(name = "basicAuth")
 @RestController
 @RequestMapping("/pagamentos/subcomandas/{subcomandaId}")
 public class PagamentoController {

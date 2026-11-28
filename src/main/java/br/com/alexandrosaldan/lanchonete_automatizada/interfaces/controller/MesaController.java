@@ -5,6 +5,7 @@ import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Mesa;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.ErroResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
     name = "Mesas",
     description = "Consulta e gerenciamento da ocupação das mesas da lanchonete"
 )
+@SecurityRequirement(name = "basicAuth")
 @RestController
 @RequestMapping("/mesas/{numero}")
 public class MesaController {
