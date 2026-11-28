@@ -11,6 +11,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import static org.mockito.Mockito.verifyNoInteractions;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import br.com.alexandrosaldan.lanchonete_automatizada.infrastructure.config.SecurityConfig;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -21,6 +27,8 @@ import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusPreparo
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.FilaCozinhaResponse;
 
 @WebMvcTest(CozinhaController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(username = "carlos", roles = "COZINHA")
 class CozinhaControllerWebMvcTest {
 
 	@Autowired
@@ -31,7 +39,7 @@ class CozinhaControllerWebMvcTest {
 
 	@Test
 	void deveIniciarPreparoERetornar204() throws Exception {
-		mockMvc.perform(patch("/cozinha/itens/1/iniciar")).andExpect(status().isNoContent());
+		mockMvc.perform(patch("/cozinha/itens/1/iniciar").with(csrf())).andExpect(status().isNoContent());
 
 		verify(cozinhaService).iniciarPreparo(1L);
 	}
@@ -39,7 +47,7 @@ class CozinhaControllerWebMvcTest {
 	@Test
 	void deveMarcarPedidoComoProntoERetornar204() throws Exception {
 
-		mockMvc.perform(patch("/cozinha/itens/1/pronto")).andExpect(status().isNoContent());
+		mockMvc.perform(patch("/cozinha/itens/1/pronto").with(csrf())).andExpect(status().isNoContent());
 
 		verify(cozinhaService).marcarComoPronto(1L);
 	}
@@ -47,7 +55,7 @@ class CozinhaControllerWebMvcTest {
 	@Test
 	void deveEntregarPedidoERetornar204() throws Exception {
 
-		mockMvc.perform(patch("/cozinha/itens/1/entregar")).andExpect(status().isNoContent());
+		mockMvc.perform(patch("/cozinha/itens/1/entregar").with(csrf())).andExpect(status().isNoContent());
 
 		verify(cozinhaService).marcarComoEntregue(1L);
 	}
@@ -78,4 +86,87 @@ class CozinhaControllerWebMvcTest {
 
 		verify(cozinhaService).consultarFila();
 	}
+
+        @Test
+        @WithMockUser(roles = "ATENDENTE")
+        void deveBloquearAtendenteAoIniciarPreparo() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/iniciar").with(csrf()))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
+        @Test
+        @WithMockUser(roles = "ATENDENTE")
+        void deveBloquearAtendenteAoMarcarComoPronto() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/pronto").with(csrf()))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
+        @Test
+        @WithMockUser(roles = "ATENDENTE")
+        void deveBloquearAtendenteAoConsultarFila() throws Exception {
+                mockMvc.perform(get("/cozinha/fila"))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
+        @Test
+        @WithMockUser(username = "maria", roles = "ATENDENTE")
+        void devePermitirAtendenteEntregarPedido() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/entregar").with(csrf()))
+                        .andExpect(status().isNoContent());
+
+                verify(cozinhaService).marcarComoEntregue(1L);
+        }
+
+        @Test
+        @WithMockUser(username = "joao", roles = "GERENTE")
+        void devePermitirGerenteConsultarFila() throws Exception {
+                when(cozinhaService.consultarFila()).thenReturn(List.of());
+
+                mockMvc.perform(get("/cozinha/fila"))
+                        .andExpect(status().isOk());
+
+                verify(cozinhaService).consultarFila();
+        }
+
+        @Test
+        @WithMockUser(roles = "GERENTE")
+        void devePermitirGerenteIniciarPreparo() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/iniciar").with(csrf()))
+                        .andExpect(status().isNoContent());
+
+                verify(cozinhaService).iniciarPreparo(1L);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void deveBloquearVisitanteAoConsultarFila() throws Exception {
+                mockMvc.perform(get("/cozinha/fila"))
+                        .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
+        @Test
+        @WithAnonymousUser
+        void deveBloquearVisitanteAoEntregarPedido() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/entregar").with(csrf()))
+                        .andExpect(status().isUnauthorized());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
+        @Test
+        void deveBloquearCozinheiroSemCsrf() throws Exception {
+                mockMvc.perform(patch("/cozinha/itens/1/pronto"))
+                        .andExpect(status().isForbidden());
+
+                verifyNoInteractions(cozinhaService);
+        }
+
 }

@@ -8,6 +8,9 @@ import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.exception.Globa
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import br.com.alexandrosaldan.lanchonete_automatizada.infrastructure.config.SecurityConfig;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -18,12 +21,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(PagamentoController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(username = "joao", roles = "GERENTE")
 class PagamentoControllerWebMvcTest {
 
     @Autowired
@@ -57,7 +64,7 @@ class PagamentoControllerWebMvcTest {
         when(pagamentoService.iniciarPagamento(1L))
                 .thenReturn(subcomanda);
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subcomandaId").value(1))
                 .andExpect(jsonPath("$.valorTotal").value(45.80))
@@ -79,13 +86,12 @@ class PagamentoControllerWebMvcTest {
                 .andExpect(jsonPath("$.message").isNotEmpty());
     }
     @Test
-    @DisplayName("Deve retornar HTTP 404 quando a rota não existir")
-    void deveRetornar404QuandoRotaNaoExistir() throws Exception {
+    @DisplayName("Deve bloquear rota sem autorizacao explicita com HTTP 403")
+    void deveBloquearRotaSemAutorizacaoExplicita() throws Exception {
         mockMvc.perform(get("/rota-inexistente"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.error").value("Recurso Não Encontrado"))
-                .andExpect(jsonPath("$.message").value("O recurso solicitado não existe."));
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
     }
 
     @Test
@@ -96,7 +102,7 @@ class PagamentoControllerWebMvcTest {
                         "Somente subcomandas pendentes podem iniciar pagamento."
                 ));
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflito de Regra de Negócio"))
@@ -113,7 +119,7 @@ class PagamentoControllerWebMvcTest {
         when(pagamentoService.confirmarPagamento(1L))
                 .thenReturn(subcomanda);
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.subcomandaId").value(1))
                 .andExpect(jsonPath("$.valorTotal").value(45.80))
@@ -128,7 +134,7 @@ class PagamentoControllerWebMvcTest {
                         "Somente pagamentos em processamento podem ser confirmados."
                 ));
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar").with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflito de Regra de Negócio"))
@@ -145,7 +151,7 @@ class PagamentoControllerWebMvcTest {
                         "Subcomanda não encontrada: 999"
                 ));
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/999/iniciar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/999/iniciar").with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Subcomanda Não Encontrada"))
@@ -160,7 +166,7 @@ class PagamentoControllerWebMvcTest {
                         "Subcomanda não encontrada: 999"
                 ));
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/999/confirmar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/999/confirmar").with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Subcomanda Não Encontrada"))
@@ -175,7 +181,7 @@ class PagamentoControllerWebMvcTest {
                         "Não é possível pagar uma subcomanda sem valor."
                 ));
 
-        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar"))
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error")
@@ -183,6 +189,139 @@ class PagamentoControllerWebMvcTest {
                 .andExpect(jsonPath("$.message")
                         .value("Não é possível pagar uma subcomanda sem valor."));
     }
+
+    @Test
+    @WithMockUser(username = "maria", roles = "ATENDENTE")
+    void devePermitirAtendenteConsultarPagamento() throws Exception {
+        when(pagamentoService.consultarSubcomanda(1L))
+                .thenReturn(criarSubcomanda(StatusPagamento.PENDENTE));
+
+        mockMvc.perform(get("/pagamentos/subcomandas/1"))
+                .andExpect(status().isOk());
+
+        verify(pagamentoService).consultarSubcomanda(1L);
+    }
+
+    @Test
+    @WithMockUser(username = "maria", roles = "ATENDENTE")
+    void devePermitirAtendenteIniciarPagamento() throws Exception {
+        when(pagamentoService.iniciarPagamento(1L))
+                .thenReturn(criarSubcomanda(StatusPagamento.PROCESSANDO));
+
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
+                .andExpect(status().isOk());
+
+        verify(pagamentoService).iniciarPagamento(1L);
+    }
+
+    @Test
+    @WithMockUser(username = "maria", roles = "ATENDENTE")
+    void deveBloquearAtendenteConfirmarPagamento() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithMockUser(username = "carlos", roles = "COZINHA")
+    void deveBloquearCozinhaConsultarPagamento() throws Exception {
+        mockMvc.perform(get("/pagamentos/subcomandas/1"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithMockUser(username = "carlos", roles = "COZINHA")
+    void deveBloquearCozinhaIniciarPagamento() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithMockUser(username = "carlos", roles = "COZINHA")
+    void deveBloquearCozinhaConfirmarPagamento() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteConsultarPagamento() throws Exception {
+        mockMvc.perform(get("/pagamentos/subcomandas/1"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteIniciarPagamento() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/iniciar").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteConfirmarPagamento() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    void deveBloquearGerenteConfirmarPagamentoSemCsrf() throws Exception {
+        mockMvc.perform(patch("/pagamentos/subcomandas/1/confirmar"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    void deveBloquearAcessoDiretoRotaError() throws Exception {
+        mockMvc.perform(get("/error"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteNaRotaError() throws Exception {
+        mockMvc.perform(get("/error"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    void devePermitirDespachoInternoDeErro() throws Exception {
+        mockMvc.perform(get("/rota-inexistente").with(request -> {
+                    request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+                    return request;
+                }))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    @WithMockUser(username = "maria", roles = "ATENDENTE")
+    void deveBloquearAtendenteEmRotaSemAutorizacao() throws Exception {
+        mockMvc.perform(get("/rota-inexistente"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(pagamentoService);
+    }
+
     private Subcomanda criarSubcomanda(StatusPagamento status) {
         Subcomanda subcomanda = new Subcomanda("João", null);
         subcomanda.setId(1L);

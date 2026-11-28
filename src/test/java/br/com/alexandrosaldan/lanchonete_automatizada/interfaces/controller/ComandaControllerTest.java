@@ -9,6 +9,12 @@ import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.exception.Globa
 import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.SessaoNaoEncontradaException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import br.com.alexandrosaldan.lanchonete_automatizada.infrastructure.config.SecurityConfig;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -27,7 +33,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ComandaController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(username = "maria", roles = "ATENDENTE")
 class ComandaControllerTest {
 
     @Autowired
@@ -57,7 +64,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/sessao/abrir")
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
@@ -80,7 +87,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/sessao/abrir")
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadInvalido))
                 .andExpect(status().isBadRequest())
@@ -99,7 +106,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/sessao/abrir")
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadInvalido))
                 .andExpect(status().isBadRequest())
@@ -125,7 +132,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/item/lancar")
+        mockMvc.perform(post("/comandas/item/lancar").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
@@ -148,7 +155,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/item/lancar")
+        mockMvc.perform(post("/comandas/item/lancar").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadInvalido))
                 .andExpect(status().isBadRequest())
@@ -193,7 +200,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/subcomanda/adicionar")
+        mockMvc.perform(post("/comandas/subcomanda/adicionar").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
@@ -234,7 +241,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/sessao/abrir")
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isConflict())
@@ -261,7 +268,7 @@ class ComandaControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/comandas/item/lancar")
+        mockMvc.perform(post("/comandas/item/lancar").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isConflict())
@@ -271,5 +278,101 @@ class ComandaControllerTest {
                 .andExpect(jsonPath("$.message")
                         .value("Não é possível lançar itens em uma sessão encerrada."));
     }
-}
 
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoAbrirSessao() throws Exception {
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoAdicionarCliente() throws Exception {
+        mockMvc.perform(post("/comandas/subcomanda/adicionar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoLancarItem() throws Exception {
+        mockMvc.perform(post("/comandas/item/lancar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoConsultarExtrato() throws Exception {
+        mockMvc.perform(get("/comandas/sessao/1/extrato"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoAbrirSessao() throws Exception {
+        mockMvc.perform(post("/comandas/sessao/abrir").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoAdicionarCliente() throws Exception {
+        mockMvc.perform(post("/comandas/subcomanda/adicionar").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoLancarItem() throws Exception {
+        mockMvc.perform(post("/comandas/item/lancar").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoConsultarExtrato() throws Exception {
+        mockMvc.perform(get("/comandas/sessao/1/extrato"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(comandaService);
+    }
+
+    @Test
+    @WithMockUser(username = "joao", roles = "GERENTE")
+    void devePermitirGerenteConsultarExtrato() throws Exception {
+
+        ExtratoMesaResponse response = new ExtratoMesaResponse(
+                1L, 1, StatusSessao.ABERTA, BigDecimal.ZERO, List.of()
+        );
+
+        when(comandaService.buscarExtratoMesa(1L)).thenReturn(response);
+
+        mockMvc.perform(get("/comandas/sessao/1/extrato"))
+                .andExpect(status().isOk());
+
+        verify(comandaService).buscarExtratoMesa(1L);
+    }
+
+    @Test
+    void deveBloquearAtendenteSemCsrf() throws Exception {
+        mockMvc.perform(post("/comandas/item/lancar"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(comandaService);
+    }
+
+}
