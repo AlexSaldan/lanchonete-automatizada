@@ -5,6 +5,9 @@ import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.ProdutoNa
 import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.SessaoNaoEncontradaException;
 import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.SubcomandaNaoEncontradaException;
 
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.FuncionarioNaoEncontradoException;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.LoginJaCadastradoException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -79,7 +82,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
-        log.warn("Erro ao deserializar corpo da requisição JSON: {}", ex.getMessage());
+        log.warn("Corpo da requisição JSON inválido.");
         return construirResposta(
             HttpStatus.BAD_REQUEST, 
             "Requisição Inválida", 
@@ -135,5 +138,25 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
         log.warn("Argumento inválido enviado: {}", ex.getMessage());
         return construirResposta(HttpStatus.BAD_REQUEST, "Requisição Inválida", ex.getMessage());
+    }
+
+    @ExceptionHandler(FuncionarioNaoEncontradoException.class)
+    public ResponseEntity<Map<String, Object>> handleFuncionarioNaoEncontrado(
+            FuncionarioNaoEncontradoException ex) {
+        log.warn("Funcionário não encontrado.");
+        return construirResposta(
+                HttpStatus.NOT_FOUND,
+                "Funcionário Não Encontrado",
+                "Funcionário não encontrado.");
+    }
+
+    @ExceptionHandler(LoginJaCadastradoException.class)
+    public ResponseEntity<Map<String, Object>> handleLoginJaCadastrado(
+            LoginJaCadastradoException ex) {
+        log.warn("Tentativa de cadastro com login duplicado.");
+        return construirResposta(
+                HttpStatus.CONFLICT,
+                "Conflito de Cadastro",
+                "Login já cadastrado.");
     }
 }
