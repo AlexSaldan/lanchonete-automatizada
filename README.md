@@ -1,7 +1,7 @@
 # 🍔 Lanchonete Automatizada
 
 ![Java](https://img.shields.io/badge/Java-25-orange)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.2-green)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-green)
 ![MySQL](https://img.shields.io/badge/MySQL-Database-blue)
 ![Maven](https://img.shields.io/badge/Maven-Build-red)
 ![Status](https://img.shields.io/badge/Status-Em_Desenvolvimento-yellow)
@@ -59,7 +59,9 @@ práticas de Engenharia de Software.
 | Tecnologia | Finalidade |
 |------------|------------|
 | Java 25 | Linguagem de programação |
-| Spring Boot 4.1.2 | Framework principal |
+| Spring Boot 4.2.0 | Framework principal |
+| Spring Security | Autenticação HTTP Basic, autorização por perfil e CSRF |
+| BCrypt | Hash de senhas |
 | Spring Web MVC | Desenvolvimento da API REST |
 | Spring Data JPA | Persistência de dados |
 | Hibernate | Mapeamento objeto-relacional (ORM) e gerenciamento de entidades |
@@ -87,7 +89,6 @@ a experiência dos usuários e a automação dos processos.
 | Tecnologia | Finalidade planejada |
 |------------|----------------------|
 | Spring WebSocket | Atualização de pedidos em tempo real |
-| Spring Security | Autenticação e autorização |
 | Tokens de acesso (formato a definir) | Credenciais temporárias para clientes e sessões |
 | React | Desenvolvimento da interface web |
 | TypeScript | Desenvolvimento de interfaces com tipagem estática |
@@ -109,6 +110,18 @@ As principais responsabilidades são:
 
 Essa organização busca facilitar a manutenção, os testes
 e a evolução das funcionalidades.
+
+```mermaid
+flowchart TD
+    A[Cliente HTTP / Swagger] --> B[Spring Security]
+    B --> C[Interfaces: controllers e DTOs]
+    C --> D[Application: serviços]
+    D --> E[Domain: entidades e repositórios]
+    E --> F[(MySQL)]
+    G[Infrastructure: configurações] -.-> B
+    G -.-> D
+    H[Flyway] --> F
+```
 
 ## 🗃️ Modelo de domínio
 
@@ -143,13 +156,49 @@ durante uma sessão de mesa.
 O modelo prevê identificação individual,
 controle de pagamento e valor total.
 
+### ItemPedido
+
+Representa um produto lançado em uma subcomanda, com quantidade, preço unitário, observação e estado de preparo.
+
+### Funcionario
+
+Representa um funcionário com nome, login único, hash de senha, perfil e indicador de atividade. Não possui vínculo direto com as demais entidades no esquema atual.
+
+```mermaid
+erDiagram
+    MESA ||--o{ SESSAO_MESA : possui
+    SESSAO_MESA ||--o{ SUBCOMANDA : agrupa
+    SUBCOMANDA ||--o{ ITEM_PEDIDO : contem
+    PRODUTO ||--o{ ITEM_PEDIDO : referencia
+    FUNCIONARIO {
+        bigint id PK
+        string nome
+        string login UK
+        string senha_hash
+        string perfil
+        boolean ativo
+    }
+```
+
+### Migrações Flyway
+
+| Versão | Finalidade |
+|---|---|
+| V1 | Mesas |
+| V2 | Produtos |
+| V3 | Sessões, subcomandas, itens e evolução das tabelas existentes |
+| V4 | Ocupação manual de mesas |
+| V5 | Funcionários |
+
+As cinco migrações foram aplicadas e validadas em banco novo de laboratório. A atualização integral de um banco legado com dados até V5 ainda requer validação específica. Consulte [migração do legado](scripts/migracao-legado/README.md).
+
 > A existência das entidades no domínio não significa
 > que todos os fluxos de negócio estejam disponíveis
 > por meio da API REST.
 
 ## ✅ Funcionalidades implementadas
 
-A versão principal do projeto disponibiliza funcionalidades
+A versão documentada nesta branch disponibiliza funcionalidades
 de gerenciamento de mesas, produtos e comandas, além de
 um fluxo de pagamentos individuais por subcomanda.
 
@@ -178,9 +227,7 @@ com regras de negócio aplicadas na camada de serviço.
 Uma subcomanda é considerada regularizada quando está `PAGO`
 ou quando está `PENDENTE` com valor total igual a zero.
 
-**Limitação atual:** essas regras não substituem autenticação
-e autorização de funcionários. O controle de acesso por perfil
-permanece planejado.
+**Controle de acesso:** a liberação exige autenticação com perfil GERENTE ou ATENDENTE. A autorização individual de clientes permanece planejada.
 
 ### Produtos
 
@@ -246,6 +293,44 @@ de estado contra operações concorrentes.
 A implementação foi integrada à branch principal (`main`)
 por meio do Pull Request #21.
 
+## 🔐 Segurança e funcionários
+
+A autenticação utiliza HTTP Basic com Spring Security e consulta de funcionários persistidos no MySQL. As senhas são armazenadas como hashes BCrypt, nunca devolvidas nos DTOs de resposta. O cadastro normaliza o login, exige no mínimo 12 caracteres de senha e limita a entrada a 72 bytes UTF-8. Contas inativas não autenticam. O cadastro e a consulta de funcionários são exclusivos do gerente; ainda não há endpoint de alteração de senha ou desativação.
+
+### Matriz de acesso da API
+
+| Método e rota | Público | Gerente | Atendente | Cozinha |
+|---|:---:|:---:|:---:|:---:|
+| GET `/produtos`, `/produtos/{id}` | Sim | Sim | Sim | Sim |
+| POST `/produtos` | — | Sim | — | — |
+| PATCH `/produtos/{id}/disponivel` | — | Sim | — | — |
+| GET `/mesas/{numero}` | — | Sim | Sim | — |
+| PATCH `/mesas/{numero}/ocupar`, `/liberar` | — | Sim | Sim | — |
+| GET `/cozinha/fila` | — | Sim | — | Sim |
+| PATCH `/cozinha/itens/{itemId}/iniciar`, `/pronto` | — | Sim | — | Sim |
+| PATCH `/cozinha/itens/{itemId}/entregar` | — | Sim | Sim | Sim |
+| POST `/comandas/sessao/abrir`, `/comandas/subcomanda/adicionar`, `/comandas/item/lancar` | — | Sim | Sim | — |
+| GET `/comandas/sessao/{sessaoId}/extrato` | — | Sim | Sim | — |
+| GET `/pagamentos/subcomandas/{subcomandaId}` | — | Sim | Sim | — |
+| PATCH `/pagamentos/subcomandas/{subcomandaId}/iniciar` | — | Sim | Sim | — |
+| PATCH `/pagamentos/subcomandas/{subcomandaId}/confirmar` | — | Sim | — | — |
+| POST e GET `/funcionarios`; GET `/funcionarios/{id}` | — | Sim | — | — |
+| GET documentação Swagger/OpenAPI | — | Sim | — | — |
+
+As operações de escrita também exigem proteção CSRF. O Swagger usa o cookie `XSRF-TOKEN` e o cabeçalho `X-XSRF-TOKEN`. Requisições sem autenticação válida recebem 401; acessos sem permissão ou sem CSRF válido podem receber 403. Rotas de negócio não autorizadas explicitamente são negadas.
+
+### Primeiro gerente
+
+Em ambiente local isolado, configure `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e as variáveis `BOOTSTRAP_GERENTE_NOME`, `BOOTSTRAP_GERENTE_LOGIN`, `BOOTSTRAP_GERENTE_SENHA` no STS. Ative temporariamente o perfil `bootstrap-gerente` e restrinja o servidor a `127.0.0.1`. O inicializador cadastra o gerente somente se não existir funcionário com esse perfil. Execute em uma única instância, encerre a aplicação e remova o perfil e as credenciais de bootstrap antes da execução normal. Não publique senhas. O bootstrap não é um mecanismo de recuperação de conta.
+
+### Swagger
+
+Com a aplicação local iniciada e um gerente cadastrado, abra `http://127.0.0.1:8080/swagger-ui/index.html`, autentique-se e use Authorize com as credenciais do gerente. A API de cadastro retorna HTTP 201 com Location; a anotação OpenAPI foi atualizada, mas a representação 201 ainda precisa ser conferida na documentação gerada.
+
+### Limitações atuais
+
+HTTP Basic exige HTTPS fora do laboratório. Ainda faltam recuperação e troca de senha, limitação de tentativas, autenticação multifator, auditoria, autorização individual por subcomanda e revisão de proteção de dados pessoais. O Compose atual usa root e publica a API em todas as interfaces; a imagem não declara usuário não privilegiado. Não exponha esse ambiente à internet. A confirmação financeira é simulada.
+
 ## 🗺️ Roadmap
 
 O roadmap apresenta as funcionalidades já implementadas e as próximas evoluções planejadas:
@@ -263,13 +348,15 @@ O roadmap apresenta as funcionalidades já implementadas e as próximas evoluç�
 - [x] Testes automatizados do módulo de cozinha.
 - [x] Testes automatizados com H2 em memória.
 - [x] Teste de concorrência com MySQL e bloqueio pessimista.
-- [ ] Evolução das migrações SQL.
+- [x] Migrações Flyway V1–V5.
+- [ ] Validação da atualização de bancos legados com dados até V5.
+- [ ] Alteração e recuperação de senha, verificação de canais de contato, notificações por e-mail, SMS e WhatsApp e autenticação em dois fatores.
 - [ ] Atualizações em tempo real com WebSocket.
 - [ ] Integração com gateway de pagamento real.
-- [ ] Autenticação de funcionários e autorização por perfil com Spring Security.
+- [x] Autenticação de funcionários e autorização por perfil com Spring Security.
 - [ ] Autorização individual por subcomanda e testes contra BOLA/IDOR.
 - [x] Ocupação e liberação manual de mesas com validações transacionais.
-- [ ] Restrição da liberação presencial a funcionários autenticados.
+- [x] Restrição da liberação presencial a funcionários autenticados.
 - [ ] Ativação temporária de clientes com credenciais de acesso.
 - [ ] Controle quantitativo de estoque e disponibilidade dos produtos.
 - [ ] Pagamento misto (dinheiro + Pix) com saldo restante por subcomanda.
@@ -308,7 +395,7 @@ O fluxo abaixo representa a visão de produto e **ainda não está integralmente
 - O funcionário autoriza a utilização da mesa; a ativação temporária do cliente precisa de uma comprovação adicional, independente da URL pública.
 - Cada requisição sensível deve validar **quem solicita** e **qual subcomanda pode acessar**, evitando BOLA/IDOR.
 - CPF, nome e identificadores numéricos não são credenciais de autenticação.
-- O acesso dos funcionários terá perfis e permissões; alterações de estoque, recebimentos em dinheiro e liberações de mesa deverão ser auditáveis.
+- O acesso dos funcionários já possui perfis e permissões; alterações de estoque, recebimentos em dinheiro e liberações de mesa deverão ser auditáveis.
 - Somente o backend, após verificação com o PSP, poderá confirmar um pagamento Pix real.
 - O fluxo financeiro deverá tratar concorrência, idempotência, estornos, troco e divergências antes de operar com dinheiro real.
 - Informações pessoais não deverão aparecer em monitores públicos.
@@ -359,7 +446,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-A API estará disponível em:
+A API estará disponível em (ambiente de desenvolvimento; a imagem desta branch ainda precisa ser reconstruída e validada):
 
 http://localhost:8080
 
@@ -398,13 +485,7 @@ Crie um banco de dados MySQL para a aplicação:
 CREATE DATABASE lanchonete_automatizada;
 ```
 
-Configure a conexão no arquivo:
-
-```text
-src/main/resources/application.yaml
-```
-
-Utilize as credenciais do seu ambiente local.
+Configure `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` como variáveis de ambiente, sem gravar senhas no YAML. Para o MySQL do Compose, use a porta 3307 no host; dentro da rede Docker, a API usa `mysql:3306`. Prefira um usuário exclusivo do banco de desenvolvimento.
 
 **Atenção:** não publique senhas reais ou outras
 credenciais no repositório.
@@ -420,6 +501,19 @@ Com o Maven Wrapper:
 A configuração de conexão com o MySQL deve estar
 correta para que a aplicação consiga iniciar.
 
+## 🖥️ Execução pelo STS
+
+Importe o projeto Maven no Spring Tools for Eclipse. Em Run Configurations, configure as variáveis de ambiente da aplicação (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) na configuração Spring Boot, sem inserir senhas no código. Para testes JUnit com MySQL, configure `DB_TEST_USER` e `DB_TEST_PASSWORD` em uma configuração separada, com usuário restrito ao banco de testes. Confira também eventuais argumentos e sobrescritas de datasource antes de executar. Use Run As > JUnit Test para uma classe ou para a suíte.
+
+| Configuração | Banco | Hibernate | Flyway |
+|---|---|---|---|
+| Principal | MySQL configurável | validate | ativo |
+| flyway-lab | lanchonete_script_teste, porta 3307 | validate | ativo; baseline automático e clean desabilitados |
+| test | H2 em memória | create-drop | inativo |
+| mysql-test | lanchonete_automatizada_test, porta 3307 | create-drop | inativo |
+
+Nunca execute `create-drop` contra dados de desenvolvimento ou produção.
+
 ## 🧪 Testes automatizados
 
 O projeto possui testes automatizados para validar
@@ -428,12 +522,36 @@ da persistência de dados.
 
 São utilizados JUnit, Mockito, Spring Boot Test e H2.
 
+### Resultado local mais recente
+
+Em 28/11/2026, a execução JUnit pelo STS registrou **185 testes aprovados, zero falhas e zero erros**. O inventário atual contém 26 classes: 22 com sufixo Test/Tests e quatro com sufixo IT. A distribuição exata dos 185 casos entre Surefire e Failsafe ainda não foi confirmada; o resultado não equivale a uma execução da CI.
+
+| Área | Classes |
+|---|---:|
+| Application | 9 |
+| Domain — entidades | 2 |
+| Domain — repositórios | 3 |
+| Infrastructure | 1 |
+| Interfaces | 9 |
+| Contexto e integração na raiz | 2 |
+
+### Evidência da execução dos testes
+
+Execução local realizada em 28/11/2026 utilizando JUnit 6 no STS.
+
+- Testes executados: 185/185.
+- Falhas: 0.
+- Erros: 0.
+- Tempo de execução: 28,993 segundos.
+
+![Resultado dos 185 testes automatizados executados pelo STS](docs/evidencias/testes-junit-2026-11-28.png)
+
 ### Testes padrão com H2
 
 Os testes padrão utilizam o banco H2 em memória,
 permitindo sua execução sem um servidor MySQL local.
 
-Na execução local validada com `./mvnw clean test`,
+Na execução histórica de `./mvnw clean test`,
 **95 testes passaram**, sem falhas, erros ou testes ignorados.
 
 Essa execução não inclui os testes de integração MySQL
@@ -468,6 +586,8 @@ Requisitos:
 - Usuário com permissões no banco de testes.
 - Variáveis `DB_TEST_USER` e `DB_TEST_PASSWORD` configuradas.
 
+Também existem `PagamentoServiceIT` (pagamentos concorrentes) e `PedidoCozinhaIntegrationIT` (integração do fluxo de pedidos e cozinha).
+
 ### Execução dos testes de integração
 
 Os testes `*IT` são gerenciados pelo Maven Failsafe
@@ -483,6 +603,10 @@ execute `./mvnw verify`.
 > **Atenção:** o perfil `mysql-test` utiliza
 > `ddl-auto: create-drop`. Execute esse teste
 > exclusivamente em um banco destinado a testes.
+
+### Integração contínua
+
+O workflow `.github/workflows/ci.yml` é acionado em pushes na `main` e PRs direcionados a ela. Usa Ubuntu, Temurin 25, MySQL 8.4 temporário, cache Maven e `./mvnw clean verify`. Um script Python consolida os XMLs Surefire e Failsafe no GitHub Step Summary, inclusive em caso de falha. Relatórios podem ser parciais; o status do build é a referência. A execução da CI desta branch ainda está pendente.
 
 ## 🚧 Desafios Enfrentados & Aprendizados
 
@@ -579,6 +703,12 @@ Algumas entregas realizadas:
 
 Os Pull Requests registram a evolução das funcionalidades,
 as alterações realizadas e o processo de revisão do código.
+
+## 📚 Documentação técnica
+
+- [ADR 001 — Controle transacional na liberação de mesas](docs/decisoes-arquiteturais/001-controle-transacional-liberacao-mesas.md)
+- [Desafio 001 — Liberação segura das mesas](docs/desafios-tecnicos/001-liberacao-segura-mesas.md)
+- [Migração do banco legado](scripts/migracao-legado/README.md)
 
 ## 👨‍💻 Autor
 
