@@ -2,9 +2,9 @@
 
 ## Status
 
-**Segurança transacional implementada. Testes existentes aprovados.**
+**Segurança transacional, autenticação de funcionários e autorização por perfil implementadas. Testes existentes aprovados.**
 
-Autenticação, autorização e validações adicionais de concorrência permanecem pendentes.
+A autorização individual de clientes e as validações adicionais de concorrência permanecem pendentes.
 
 ## Problema identificado
 
@@ -99,6 +99,24 @@ Em uma execução local posterior de `./mvnw clean test`, 95 testes passaram, se
 
 Os resultados não comprovam, isoladamente, a cobertura de todos os cenários possíveis de concorrência.
 
+### Atualização dos resultados — 2026-11-28
+
+A execução da suíte completa pelo JUnit 6 no STS registrou:
+
+- 185 testes executados e aprovados.
+- 26 classes de testes.
+- Zero falhas.
+- Zero erros.
+- Tempo de execução: 28,993 segundos.
+
+A execução incluiu as quatro classes de integração identificadas pelo sufixo IT.
+
+[Evidência da execução dos testes](../evidencias/testes-junit-2026-11-28.png)
+
+Os resultados anteriores permanecem registrados como evidências históricas da evolução do projeto.
+
+O resultado da suíte completa não representa uma validação isolada de todos os cenários de liberação de mesas.
+
 ## Validações adicionais pendentes
 
 - Testar tentativas simultâneas de liberação da mesma mesa.
@@ -107,18 +125,44 @@ Os resultados não comprovam, isoladamente, a cobertura de todos os cenários po
 - Ampliar os testes de concorrência sobre a mesma subcomanda.
 - Investigar os avisos de geração de esquema observados durante os testes com MySQL.
 
-## Segurança de acesso — Evolução futura
+## Segurança de acesso — Implementada parcialmente
 
-Ainda será necessário implementar e validar:
+Na versão documentada em 28/11/2026, o projeto conta com autenticação
+de funcionários e autorização por perfil utilizando Spring Security.
 
-- Autenticação de usuários.
-- Autorização para operações administrativas.
+### Proteções implementadas
+
+- Autenticação HTTP Basic.
+- Armazenamento de senhas com BCrypt.
+- Controle de acesso baseado em perfis (RBAC).
 - Proteção dos endpoints de gerenciamento das mesas.
-- Preservação do QR Code físico permanente.
-- Credenciais temporárias vinculadas às sessões.
-- Invalidação das credenciais após o encerramento da sessão.
+- Proteção CSRF nas operações de escrita.
+- Bloqueio da autenticação de funcionários inativos.
+- Restrição da liberação de mesas aos perfis GERENTE e ATENDENTE.
 
-Essas funcionalidades serão tratadas em etapas específicas, sem confundi-las com a segurança transacional já implementada.
+O perfil COZINHA não possui autorização para liberar mesas.
+
+A autorização é verificada pelo Spring Security antes
+da execução das regras de negócio do serviço.
+
+### Proteções planejadas
+
+- Preservação do QR Code físico permanente como identificador.
+- Ativação temporária e controlada dos clientes.
+- Credenciais temporárias vinculadas às sessões e subcomandas.
+- Autorização individual por subcomanda.
+- Invalidação das credenciais após o encerramento da sessão.
+- Proteção contra acessos indevidos a recursos de outros clientes (BOLA/IDOR).
+- Auditoria das operações realizadas pelos funcionários.
+- Alteração e recuperação de senhas.
+- Verificação de canais de contato.
+- Notificações por e-mail, SMS e WhatsApp.
+- Autenticação multifator.
+- Limitação de tentativas de autenticação.
+- Utilização de HTTPS em ambientes de produção.
+
+A segurança de acesso complementa a segurança transacional,
+sem substituir as validações das regras de negócio.
 
 ## Evolução futura — Fiado autorizado
 
@@ -130,8 +174,15 @@ Essa funcionalidade ainda não foi implementada.
 
 ## Resultado
 
-A regra de liberação segura das mesas foi implementada com validação de pagamentos e bloqueios pessimistas.
+A regra de liberação segura das mesas foi implementada com validação de pagamentos, controle transacional e bloqueios pessimistas.
+
+A implementação do Spring Security acrescentou autenticação de funcionários e autorização por perfil, restringindo a liberação de mesas aos profissionais autorizados.
 
 Os testes unitários e de integração existentes foram executados com sucesso.
 
-A segurança transacional representa uma etapa concluída do desenvolvimento, enquanto o controle de acesso e os cenários adicionais de concorrência permanecem no planejamento.
+A segurança transacional e o controle de acesso dos funcionários representam etapas implementadas do desenvolvimento.
+
+A autorização individual de clientes, a auditoria e os cenários adicionais de concorrência permanecem no planejamento.
+
+A solução ainda requer validações e medidas complementares de segurança antes da utilização em produção.
+
