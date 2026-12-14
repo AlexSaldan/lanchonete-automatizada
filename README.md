@@ -190,7 +190,7 @@ erDiagram
 | V4 | Ocupação manual de mesas |
 | V5 | Funcionários |
 
-As cinco migrações foram aplicadas e validadas em banco novo de laboratório. A atualização integral de um banco legado com dados até V5 ainda requer validação específica. Consulte [migração do legado](scripts/migracao-legado/README.md).
+As cinco migrações foram aplicadas e validadas em banco novo de laboratório. Em 14/12/2026, foi validada a atualização de uma cópia do banco legado com baseline V3 até V5, utilizando Docker, Flyway e Hibernate. Os nove registros foram preservados, com verificação por checksums e comparação direta das colunas originais da tabela mesas. Consulte [migração do legado](scripts/migracao-legado/README.md).
 
 > A existência das entidades no domínio não significa
 > que todos os fluxos de negócio estejam disponíveis
@@ -349,7 +349,7 @@ O roadmap apresenta as funcionalidades já implementadas e as próximas evoluç�
 - [x] Testes automatizados com H2 em memória.
 - [x] Teste de concorrência com MySQL e bloqueio pessimista.
 - [x] Migrações Flyway V1–V5.
-- [ ] Validação da atualização de bancos legados com dados até V5.
+- [x] Validação da atualização de uma cópia do banco legado com dados até V5 em laboratório.
 - [ ] Alteração e recuperação de senha, verificação de canais de contato, notificações por e-mail, SMS e WhatsApp e autenticação em dois fatores.
 - [ ] Atualizações em tempo real com WebSocket.
 - [ ] Integração com gateway de pagamento real.
@@ -524,7 +524,7 @@ São utilizados JUnit, Mockito, Spring Boot Test e H2.
 
 ### Resultado local mais recente
 
-Em 28/11/2026, a execução JUnit pelo STS registrou **185 testes aprovados, zero falhas e zero erros**. O inventário atual contém 26 classes: 22 com sufixo Test/Tests e quatro com sufixo IT. A distribuição exata dos 185 casos entre Surefire e Failsafe ainda não foi confirmada; o resultado não equivale a uma execução da CI.
+Em 28/11/2026, a execução JUnit pelo STS registrou **185 testes aprovados, zero falhas e zero erros**. O inventário atual contém 26 classes: 22 com sufixo Test/Tests e quatro com sufixo IT. Em 14/12/2026, a CI do Pull Request #26 confirmou 185 testes aprovados: 181 pelo Surefire e quatro pelo Failsafe, sem falhas, erros ou testes ignorados.
 
 | Área | Classes |
 |---|---:|
@@ -606,7 +606,7 @@ execute `./mvnw verify`.
 
 ### Integração contínua
 
-O workflow `.github/workflows/ci.yml` é acionado em pushes na `main` e PRs direcionados a ela. Usa Ubuntu, Temurin 25, MySQL 8.4 temporário, cache Maven e `./mvnw clean verify`. Um script Python consolida os XMLs Surefire e Failsafe no GitHub Step Summary, inclusive em caso de falha. Relatórios podem ser parciais; o status do build é a referência. A execução da CI desta branch ainda está pendente.
+O workflow `.github/workflows/ci.yml` é acionado em pushes na `main` e PRs direcionados a ela. Usa Ubuntu, Temurin 25, MySQL 8.4 temporário, cache Maven e `./mvnw clean verify`. Um script Python consolida os XMLs Surefire e Failsafe no GitHub Step Summary, inclusive em caso de falha. Relatórios podem ser parciais; o status do build é a referência. A execução nº 47 da CI, realizada em 14/12/2026 no Pull Request #26, foi concluída com sucesso: 185 testes aprovados, zero falhas, zero erros e zero testes ignorados, com duração total de 1 minuto e 28 segundos.
 
 ## 🚧 Desafios Enfrentados & Aprendizados
 

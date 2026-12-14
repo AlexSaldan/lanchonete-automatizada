@@ -15,6 +15,75 @@ Resultados:
 - Histórico validado pelo Flyway 12.4.0.
 - Nove registros preservados nas cinco tabelas da aplicação.
 
+## Validação da evolução V3–V5
+
+Procedimento realizado em 14/12/2026, utilizando uma cópia
+do banco legado em ambiente isolado.
+
+### Ambiente utilizado
+
+- Banco de origem: `lanchonete_script_teste`.
+- Banco de validação: `lanchonete_validacao_v5_20261214`.
+- Spring Boot 4.2.0.
+- Java 25.
+- MySQL 8.4.7.
+- Hibernate 7.4.15.Final.
+- API Docker disponível localmente na porta 8081.
+- Hibernate configurado com `ddl-auto: validate`.
+
+### Resultados
+
+| Validação | Resultado |
+|---|---|
+| Backup e restauração | Aprovado |
+| Baseline V3 | Preservado |
+| Migração V4 | Aprovado |
+| Migração V5 | Aprovado |
+| Validação Hibernate | Aprovado |
+| Inicialização da API Docker | Aprovado |
+| GET /produtos | HTTP 200 |
+| GET /funcionarios sem autenticação | HTTP 401 |
+
+### Preservação dos dados
+
+| Tabela | Antes | Depois |
+|---|---:|---:|
+| mesas | 5 | 5 |
+| produtos | 1 | 1 |
+| sessoes_mesa | 1 | 1 |
+| subcomandas | 1 | 1 |
+| itens_pedido | 1 | 1 |
+| funcionarios | Inexistente | 0 |
+| Total | 9 | 9 |
+
+### Verificação de integridade
+
+| Tabela | Checksum antes | Checksum depois |
+|---|---:|---:|
+| produtos | 1912913398 | 1912913398 |
+| sessoes_mesa | 1328049607 | 1328049607 |
+| subcomandas | 814213257 | 814213257 |
+| itens_pedido | 1474430928 | 1474430928 |
+
+As sete colunas originais da tabela `mesas` foram comparadas
+diretamente. Os cinco registros apresentaram valores idênticos.
+
+A coluna `ocupacao_manual`, adicionada pela migração V4,
+foi inicializada com `false` nos cinco registros.
+
+O Flyway aplicou somente as migrações V4 e V5.
+A aplicação iniciou em 12,745 segundos e o DataLoader
+ignorou a carga inicial porque o banco já possuía dados.
+
+O banco de origem permaneceu preservado.
+
+### Evidência
+
+- [Log da migração V3–V5](../../docs/evidencias/migracao-legado-v3-v5-2026-12-14.log).
+
+A validação foi realizada em laboratório e não constitui
+autorização para implantação em produção.
+
 ## Arquivos
 
 - `01_adaptar_schema_legado.sql`: adapta os tipos, as colunas de auditoria e os índices do esquema legado.
