@@ -2,6 +2,7 @@ package br.com.alexandrosaldan.lanchonete_automatizada.interfaces.controller;
 
 import br.com.alexandrosaldan.lanchonete_automatizada.application.service.CozinhaService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +15,7 @@ import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.FilaCozinha
     name = "Cozinha",
     description = "Gerenciamento do preparo e entrega dos pedidos"
 )
+@SecurityRequirement(name = "basicAuth")
 @RestController
 @RequestMapping("/cozinha")
 public class CozinhaController {

@@ -5,6 +5,7 @@ import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Produto;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.ProdutoRequest;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.ProdutoResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -126,7 +127,8 @@ public class ProdutoController {
         	    	    )
         	    	)
         	})
-@PatchMapping("/{id}/disponivel")
+@SecurityRequirement(name = "basicAuth")
+        @PatchMapping("/{id}/disponivel")
 public ResponseEntity<Void> desativarProduto(@PathVariable Long id) {
     log.info("Solicitada desativação do produto com ID: {}", id);
 
@@ -157,7 +159,8 @@ public ResponseEntity<Void> desativarProduto(@PathVariable Long id) {
 	    	    )
 	    	)
 	})
-	@PostMapping
+	@SecurityRequirement(name = "basicAuth")
+        @PostMapping
 	public ResponseEntity<ProdutoResponse> criar(
 	        @Valid @RequestBody ProdutoRequest request) {
         log.info("Recebida requisição para cadastrar novo produto: '{}' da categoria '{}'", request.nome(), request.categoria());

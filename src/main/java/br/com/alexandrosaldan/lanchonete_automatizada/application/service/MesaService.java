@@ -1,19 +1,20 @@
 package br.com.alexandrosaldan.lanchonete_automatizada.application.service;
 
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Mesa;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusMesa;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.MesaNaoEncontradaException;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.MesaRepository;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.SessaoMesa;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusSessao;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.SessaoMesaRepository;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.SubcomandaRepository;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Subcomanda;
-import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusPagamento;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Mesa;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.SessaoMesa;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.entity.Subcomanda;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusMesa;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.enums.StatusSessao;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.exception.MesaNaoEncontradaException;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.MesaRepository;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.SessaoMesaRepository;
+import br.com.alexandrosaldan.lanchonete_automatizada.domain.repository.SubcomandaRepository;
 
 /**
  * Serviço responsável por orquestrar as regras de negócio das Mesas.

@@ -11,6 +11,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import br.com.alexandrosaldan.lanchonete_automatizada.infrastructure.config.SecurityConfig;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -23,7 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @WebMvcTest(MesaController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(username = "maria", roles = "ATENDENTE")
 class MesaControllerTest {
 
     @Autowired
@@ -68,7 +75,7 @@ class MesaControllerTest {
         when(mesaService.ocuparMesa(1))
                 .thenReturn(mesa);
 
-        mockMvc.perform(patch("/mesas/1/ocupar"))
+        mockMvc.perform(patch("/mesas/1/ocupar").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.numero").value(1))
                 .andExpect(jsonPath("$.status").value("OCUPADA"));
@@ -80,7 +87,7 @@ class MesaControllerTest {
                 .thenThrow(new IllegalStateException(
                         "A mesa 1 já está ocupada."));
 
-        mockMvc.perform(patch("/mesas/1/ocupar"))
+        mockMvc.perform(patch("/mesas/1/ocupar").with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error")
@@ -97,10 +104,77 @@ class MesaControllerTest {
         when(mesaService.liberarMesa(1))
                 .thenReturn(mesa);
 
-        mockMvc.perform(patch("/mesas/1/liberar"))
+        mockMvc.perform(patch("/mesas/1/liberar").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.numero").value(1))
                 .andExpect(jsonPath("$.status").value("DISPONIVEL"));
+    }
+
+
+    @Test
+    @WithMockUser(username = "joao", roles = "GERENTE")
+    void devePermitirGerenteConsultarMesa() throws Exception {
+        when(mesaService.buscarPorNumero(1))
+                .thenReturn(new Mesa(1, 4));
+
+        mockMvc.perform(get("/mesas/1"))
+                .andExpect(status().isOk());
+
+        verify(mesaService).buscarPorNumero(1);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoConsultarMesa() throws Exception {
+        mockMvc.perform(get("/mesas/1"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoOcuparMesa() throws Exception {
+        mockMvc.perform(patch("/mesas/1/ocupar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "COZINHA")
+    void deveBloquearCozinhaAoLiberarMesa() throws Exception {
+        mockMvc.perform(patch("/mesas/1/liberar").with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoConsultarMesa() throws Exception {
+        mockMvc.perform(get("/mesas/1"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void deveBloquearVisitanteAoOcuparMesa() throws Exception {
+        mockMvc.perform(patch("/mesas/1/ocupar").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    @WithMockUser(roles = "GERENTE")
+    void deveBloquearGerenteSemCsrf() throws Exception {
+        mockMvc.perform(patch("/mesas/1/liberar"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(mesaService);
     }
 
 }

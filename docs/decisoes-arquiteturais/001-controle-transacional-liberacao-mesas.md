@@ -92,6 +92,56 @@ Na execução local de `./mvnw clean test`, foram aprovados
 Essa execução não representa uma nova validação dos testes
 de integração MySQL.
 
+## Evolução arquitetural — 2026-11-28
+
+A implementação da autenticação de funcionários com Spring Security
+complementou a proteção transacional descrita neste ADR.
+
+A operação PATCH `/mesas/{numero}/liberar` passou a exigir
+autenticação e autorização por perfil.
+
+Somente funcionários com os perfis GERENTE ou ATENDENTE
+possuem permissão para executar essa operação.
+
+As responsabilidades permanecem separadas:
+
+- Spring Security: autenticação e autorização.
+- MesaService: validação das regras de negócio.
+- Spring Transaction Management: controle transacional.
+- Bloqueio pessimista: controle de concorrência.
+- MySQL: persistência dos dados.
+
+A autenticação não substitui as validações transacionais,
+assim como os bloqueios não substituem o controle de acesso.
+
+### Atualização das evidências de testes
+
+Em 28/11/2026, a suíte de testes executada pelo JUnit 6
+no STS apresentou os seguintes resultados:
+
+- 185 testes executados.
+- Zero falhas.
+- Zero erros.
+- 26 classes de testes.
+- Tempo de execução: 28,993 segundos.
+
+A execução incluiu as quatro classes de integração
+identificadas pelo sufixo IT.
+
+[Evidência da execução dos testes](../evidencias/testes-junit-2026-11-28.png)
+
+O resultado anterior de 95 testes permanece registrado
+como evidência histórica da decisão original.
+
+### Limitações remanescentes
+
+- Autorização individual de clientes por subcomanda.
+- Auditoria das operações realizadas pelos funcionários.
+- Ampliação da cobertura de cenários concorrentes específicos.
+- Validação da atualização integral de bancos legados até V5.
+
+A decisão arquitetural original permanece aceita e implementada.
+
 ## Referências internas
 
 - `MesaService`

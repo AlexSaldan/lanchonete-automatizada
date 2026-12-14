@@ -3,6 +3,7 @@ package br.com.alexandrosaldan.lanchonete_automatizada.interfaces.controller;
 import br.com.alexandrosaldan.lanchonete_automatizada.application.service.ComandaService;
 import br.com.alexandrosaldan.lanchonete_automatizada.interfaces.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -28,6 +29,7 @@ import java.net.URI;
  * auditoria
  */
 @Tag(name = "Comandas", description = "Gerenciamento de sessões, subcomandas, pedidos e extratos")
+@SecurityRequirement(name = "basicAuth")
 @RestController
 @RequestMapping("/comandas")
 public class ComandaController {
